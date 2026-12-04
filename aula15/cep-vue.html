@@ -1,0 +1,172 @@
+<!DOCTYPE html>
+<html data-bs-theme="light" lang="pt-BR">
+
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Praticando - Cadastro com CEP em Vue</title>
+  <!-- Bootstrap CSS -->
+  <link rel="stylesheet" href="../node_modules/bootstrap/dist/css/bootstrap.min.css">
+
+  <!-- Vue 3 via CDN -->
+  <script src="https://unpkg.com/vue@3/dist/vue.global.js"></script>
+
+  <!-- Bootstrap JS -->
+  <script src="../node_modules/bootstrap/dist/js/bootstrap.bundle.min.js"></script>
+</head>
+
+<body>
+  <div id="app" class="container-fluid m-5">
+    <h1>Cadastro</h1>
+    <form class="row g-3" @submit.prevent>
+      <div class="md:col-6">
+        <label for="name" class="form-label">Nome</label>
+        <input v-model="nome" ref="nome" type="text" class="form-control" id="name">
+      </div>
+      <div class="md:col-6">
+        <label for="email" class="form-label">E-mail</label>
+        <input v-model="email" type="email" class="form-control" id="email">
+      </div>
+      <div class="row g-3">
+        <div class="md:col-3">
+          <label for="cep" class="form-label">CEP</label>
+          <input v-model="cep" type="text" class="form-control" id="cep" placeholder="00000-000"
+            :class="{ 'is-valid': situacao === 'encontrado', 'is-invalid': situacao === 'erro' }" @change="buscarCep"
+            @keydown.enter.prevent="buscarCep" @input="buscaAutomatica"
+            aria-describedby="cepFeedbackValid cepFeedbackInvalid cepBuscando">
+          <div v-if="buscando" id="cepBuscando" class="form-text">Buscando...</div>
+          <div id="cepFeedbackValid" class="valid-feedback">Endereço encontrado!</div>
+          <div id="cepFeedbackInvalid" class="invalid-feedback">{{ mensagemErro }}</div>
+        </div>
+        <div class="col-9">
+          <label for="rua" class="form-label">Rua</label>
+          <input v-model="rua" :disabled="!liberado" type="text" class="form-control" id="rua"
+            placeholder="Apartment, studio, or floor">
+        </div>
+      </div>
+      <div class="row g-3">
+        <div class="md:col-3">
+          <label for="numero" class="form-label">Número</label>
+          <input v-model="numero" ref="numero" type="number" class="form-control" id="numero">
+        </div>
+        <div class="md:col-3">
+          <label for="bairro" class="form-label">Bairro</label>
+          <input v-model="bairro" :disabled="!liberado" type="text" class="form-control" id="bairro">
+        </div>
+        <div class="md:col-3">
+          <label for="cidade" class="form-label">Cidade</label>
+          <input v-model="cidade" :disabled="!liberado" type="text" class="form-control" id="cidade">
+        </div>
+        <div class="md:col-3">
+          <label for="uf" class="form-label">UF</label>
+          <input v-model="uf" :disabled="!liberado" type="text" class="form-control" id="uf">
+        </div>
+      </div>
+      <div class="col-12">
+        <button type="submit" class="btn-solid theme-primary">Cadastrar</button>
+      </div>
+    </form>
+  </div>
+
+  <script>
+    const {createApp} = Vue
+
+    createApp({
+      data() {
+        return {
+          nome: '',
+          email: '',
+          cep: '',
+          rua: '',
+          numero: '',
+          bairro: '',
+          cidade: '',
+          uf: '',
+
+          // estado da tela
+          liberado: false,
+          buscando: false,
+          situacao: '',
+          mensagemErro: '',
+          ultimoCep: ''
+        }
+      },
+
+      methods: {
+        buscaAutomatica() {
+          if (this.cep.replace(/\D/g, '').length === 8) {
+            this.buscarCep()
+          }
+        },
+
+        async buscarCep() {
+          const cep = this.cep.replace(/\D/g, '')
+
+          if (this.buscando || cep === this.ultimoCep) {
+            return
+          }
+
+          if (cep.length !== 8) {
+            this.ultimoCep = ''
+            this.mostrarErro('O CEP precisa ter 8 dígitos.')
+            return
+          }
+
+          const url = `https://viacep.com.br/ws/${cep}/json/`
+
+          this.buscando = true
+          this.situacao = ''
+
+          try {
+            const resposta = await fetch(url)
+            if (!resposta.ok) {
+              throw new Error(`HTTP ${resposta.status}`)
+            }
+            const dados = await resposta.json()
+            this.ultimoCep = cep
+
+            if (dados.erro) {
+              this.mostrarErro('CEP não encontrado.')
+              return
+            }
+
+            // Vue: muda o dado, o campo acompanha
+            this.rua = dados.logradouro
+            this.bairro = dados.bairro
+            this.cidade = dados.localidade
+            this.uf = dados.uf
+            this.numero = ''
+
+            this.liberado = true
+            this.situacao = 'encontrado'
+
+            await this.$nextTick()
+            this.$refs.numero.focus()
+          } catch (erro) {
+            this.ultimoCep = ''
+            this.mostrarErro('Não foi possível buscar o CEP. Verifique sua conexão.')
+          } finally {
+            this.buscando = false
+          }
+        },
+
+        mostrarErro(mensagem) {
+          this.rua = ''
+          this.numero = ''
+          this.bairro = ''
+          this.cidade = ''
+          this.uf = ''
+          this.liberado = false
+          this.situacao = 'erro'
+          this.mensagemErro = mensagem
+        }
+      },
+
+      mounted() {
+        this.$refs.nome.focus()
+      }
+    }).mount('#app')
+  </script>
+</body>
+
+</html>
